@@ -1,0 +1,292 @@
+package codetumblr.poc.callhierarchy;
+
+import codetumblr.poc.callhierarchy.maven.MavenClassLoader;
+import com.google.common.base.Strings;
+import org.apache.bcel.Repository;
+import org.apache.bcel.classfile.ClassParser;
+import org.apache.bcel.classfile.JavaClass;
+import org.apache.bcel.classfile.Method;
+import org.apache.bcel.generic.*;
+
+import java.io.IOException;
+import java.util.*;
+
+public class MethodCallAnalyzerBackup {
+    // Map to store only required list of methods of linked classes which are getting called from the input source class methods
+    private static final Map<String, Record> records = new LinkedHashMap<>();
+
+    //Map to store all the list of methods of the linked classes whether getting called or not from the input source class methods
+    private static final Map<String, Record> visitedRecords = new HashMap<>();
+
+
+    /**
+     * Analyzes and print the call hierarchy of a given Java class within a specified zip/jar file, identifies method calls, and generates a call graph of only linked methods to source/main class.
+     * Level 0 denotes main entry class and all its methods which includes the calls specific to the given source/main input class @param clazz and its methods and only linked classes and their methods in the hierarchy, containing level 1, 2 , etc.
+     * Level 1, 2 , 3 ... and so on , etc.; includes the calls hierarchy to the nested linked classes and all methods whether these methods linked to the methods of the source/main class only.
+
+     * @param loadedClass    The loaded class object of the source/main input Java class to analyze.
+     * @param filterPackage The package name to filter method calls. Only method calls within this package will be analyzed.
+     * @param classLoader   The class loader to load the Java class.
+     */
+    public static void analyzeAndPrintOnlyLinkedMethodCalls(Class<?> loadedClass, String filterPackage, MavenClassLoader classLoader) throws Exception {
+        //  zipJarPath    The path to the zip/jar file containing the Java class.
+        String zipJarPath = classLoader.getPath(loadedClass);
+        System.out.println(zipJarPath);
+        // clazz         The fully qualified name of the source/main input Java class to analyze.
+        String clazz = loadedClass.getCanonicalName().replace(".", "/") + ".class";
+        MethodCallAnalyzerBackup analyzer = new MethodCallAnalyzerBackup();
+        analyzer.analyzeMethodCalls(zipJarPath, clazz, filterPackage, classLoader.getClassLoader());
+        System.out.println("====================START============================");
+        records.values().stream().sorted(Comparator.comparingInt(Record::getLevel)).forEach(record -> {
+            System.out.println("\nCaller:");
+            System.out.println("|--L" + record.getLevel() + " --> " + record);
+            recursivePrint(record.getCalledRecords());
+        });
+        System.out.println("====================END============================");
+    }
+
+    /**
+     * Analyzes and print the call hierarchy of a given Java class within a specified zip/jar file, identifies method calls, and generates a call graph of all methods (linked or non-linked) to source/main class.
+     * Level 0 denotes main entry class and all its methods which includes the calls specific to the given source input class @param clazz and its methods and linked classes and their methods in the hierarchy, containing level 1, 2 , etc.
+     * Level 1, 2 , 3 ... and so on , etc.; includes the calls hierarchy to the nested linked classes and all methods whether these methods may or may not link to the methods of the main class.
+
+     * @param loadedClass    The loaded class object of the source/main input Java class to analyze.
+     * @param filterPackage The package name to filter method calls. Only method calls within this package will be analyzed.
+     * @param classLoader   The class loader to load the Java class.
+     */
+    public static void analyzeAndPrintAllMethodCalls(Class<?> loadedClass, String filterPackage, MavenClassLoader classLoader) throws Exception {
+        //  zipJarPath    The path to the zip/jar file containing the Java class.
+        String zipJarPath = classLoader.getPath(loadedClass);
+        System.out.println(zipJarPath);
+        // clazz         The fully qualified name of the source/main input Java class to analyze.
+        String clazz = loadedClass.getCanonicalName().replace(".", "/") + ".class";
+        MethodCallAnalyzerBackup analyzer = new MethodCallAnalyzerBackup();
+        analyzer.analyzeMethodCalls(zipJarPath, clazz, filterPackage, classLoader.getClassLoader());
+        System.out.println("====================START============================");
+        visitedRecords.values().stream().sorted(Comparator.comparingInt(Record::getLevel)).forEach(record -> {
+            System.out.println("\nCaller:");
+            System.out.println("|--L" + record.getLevel() + " --> " + record);
+            recursivePrint(record.getCalledRecords());
+        });
+        System.out.println("====================END============================");
+    }
+
+
+    /**
+     * Recursively prints the call hierarchy of the given set of {@link Record} objects.
+
+     * @param records The set of {@link Record} objects representing the call graph.
+     * The function checks if the set of records is not empty. If it's not, it iterates over each record and prints its level, signature, and the called records.
+     * It then recursively calls itself to print the nested called records.
+     * If the set of records is empty, the function returns without any further action.
+     */
+    private static void recursivePrint(Set<Record> records) {
+        if (!records.isEmpty()) {
+            records.forEach(call ->
+            {
+                System.out.println(Strings.repeat("\t", call.getLevel()) + "|--L" + call.getLevel() + " ---> " + call);
+                recursivePrint(call.getCalledRecords());
+            });
+            System.out.println();
+        }
+    }
+
+
+    /**
+     * Analyzes the method calls within a specified Java class located in a zip/jar file.
+
+     * @param zipJarFile    The path to the zip/jar file containing the Java class.
+     * @param classFilePath The file path of the Java class within the zip/jar file.
+     * @param filterPackage The package name to filter method calls. Only method calls within this package will be analyzed.
+     * @param classLoader   The class loader to load the Java class.
+
+     * This function loads the specified Java class from the zip/jar file, traverses all its methods, and analyzes the method calls.
+     * It uses the provided filter package to determine which method calls to analyze.
+     * If an IOException occurs during the analysis, it will be caught and the exception's stack trace will be printed.
+     */
+    private void analyzeMethodCalls(String zipJarFile, String classFilePath, String filterPackage, ClassLoader classLoader) {
+        try {
+            // Load the class file from the zip/jar file
+            ClassParser parser = new ClassParser(zipJarFile, classFilePath);
+            JavaClass javaClass = parser.parse();
+            // Traverse all methods
+            traverseMethods(filterPackage, classLoader, javaClass);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Traverses all methods within the specified Java class and analyzes each method call.
+     *
+     * @param filterPackage The package name to filter method calls. Only method calls within this package will be analyzed.
+     * @param classLoader   The class loader to load the Java class.
+     * @param javaClass     The Java class to analyze.
+
+     * This function iterates over all methods in the given Java class and calls the {@link #analyzeMethod} function for each method.
+     * The function uses the provided filter package to determine which method calls to analyze.
+     */
+    private void traverseMethods(String filterPackage, ClassLoader classLoader, JavaClass javaClass) {
+        // Traverse all methods
+        for (Method method : javaClass.getMethods()) {
+            analyzeMethod(javaClass, method, filterPackage, classLoader, null);
+        }
+    }
+
+    private void traverseMethod(String filterPackage, ClassLoader classLoader, JavaClass javaClass, Method method, Optional<Record> optionalRecord) {
+        analyzeMethod(javaClass, method, filterPackage, classLoader, optionalRecord.orElse(null));
+    }
+
+    // Analyze a method and find which methods it calls
+    private void analyzeMethod(JavaClass javaClass, Method method, String filterPkg, ClassLoader classLoader, Record parentRecord) {
+        Record calleeRecord;
+        int level = parentRecord == null ? 0 : parentRecord.getLevel();
+        ClassGen classGen = new ClassGen(javaClass);
+        MethodGen methodGen = new MethodGen(method, javaClass.getClassName(), classGen.getConstantPool());
+        String calleeClassMethodSignature = classGen.getClassName() + "." + methodGen.getName() + "(" + getArgumentTypesString(methodGen.getArgumentTypes(), filterPkg) + ")";
+
+        InstructionList instructionList = methodGen.getInstructionList();
+        if (calleeClassMethodSignature.contains(filterPkg) && instructionList != null) {
+
+            if (!visitedRecords.containsKey(calleeClassMethodSignature)) {
+                if (null != parentRecord && parentRecord.getSignature().equals(calleeClassMethodSignature))
+                    calleeRecord = parentRecord;
+                else
+                    calleeRecord = new Record(classGen.getClassName(), methodGen.getName(), getArgumentTypesString(methodGen.getArgumentTypes(), filterPkg), level);
+                visitedRecords.put(calleeClassMethodSignature, calleeRecord);
+                if (level == 0)
+                    records.put(calleeClassMethodSignature, calleeRecord);
+            } else
+                calleeRecord = visitedRecords.get(calleeClassMethodSignature);
+
+
+            // Increase the level of the record
+            for (InstructionHandle handle : instructionList.getInstructionHandles()) {
+                Instruction instruction = handle.getInstruction();
+
+                // Check if the instruction is a method invocation
+                if (instruction instanceof InvokeInstruction) {
+                    InvokeInstruction invokeInstruction = (InvokeInstruction) instruction;
+
+                    // Get the class name, method name, and method signature (with argument types)
+                    String calledClassName = invokeInstruction.getReferenceType(methodGen.getConstantPool()).toString();
+                    String calledMethodName = invokeInstruction.getMethodName(methodGen.getConstantPool());
+
+                    // Get the argument types for the called method, including handling of generics
+                    Type[] argumentTypes = invokeInstruction.getArgumentTypes(methodGen.getConstantPool());
+                    String argumentTypesStr = getArgumentTypesString(argumentTypes, filterPkg);
+
+                    // Build the fully qualified method signature with argument types
+                    String calledClassMethodSignature = calledClassName + "." + calledMethodName + "(" + argumentTypesStr + ")";
+
+                    // Filter to only include classes containing "com.xyz"
+                    if (calledClassMethodSignature.contains(filterPkg)) {
+                        Set<Record> calledRecords = calleeRecord.getCalledRecords();
+                        Record calledRecord = new Record(calledClassName, calledMethodName, argumentTypesStr, calleeRecord.getLevel() + 1);
+                        if (!calledRecords.contains(calledRecord)) {
+                            calledRecords.add(calledRecord);
+                            analyzeCalledMethod(calledRecord, filterPkg, classLoader);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Recursively analyze the called method to find further invocations
+    private void analyzeCalledMethod(Record record, String filterPkg, ClassLoader classLoader) {
+        try {
+            if (null != classLoader) {
+                org.apache.bcel.util.Repository repository = new org.apache.bcel.util.ClassLoaderRepository(classLoader);
+                Repository.setRepository(repository);
+            }
+            // Load the called class
+            JavaClass callerClass = Repository.lookupClass(record.getCallerClass());
+            if (callerClass != null) {
+                ClassGen classGen = new ClassGen(callerClass);
+
+                Method method = null;
+                for (Method currMethod : callerClass.getMethods()) {
+                    MethodGen methodGen = new MethodGen(currMethod, callerClass.getClassName(), classGen.getConstantPool());
+                    String signature = classGen.getClassName() + "." + methodGen.getName() + "(" + getArgumentTypesString(methodGen.getArgumentTypes(), filterPkg) + ")";
+                    if (signature.equals(record.getSignature())) {
+                        method = currMethod;
+                        break;
+                    }
+                }
+                if (method != null)
+                    traverseMethod(filterPkg, classLoader, callerClass, method, Optional.of(record));
+                else
+                    System.out.println("Method Not found :: " + record.getCallerMethod());
+            } else
+                System.out.println("Class Not found :: " + record.getCallerClass());
+        } catch (ClassNotFoundException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // Helper method to convert the argument types into a readable string, including handling of generics
+    private String getArgumentTypesString(Type[] argumentTypes, String filterPkg) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < argumentTypes.length; i++) {
+            Type type = argumentTypes[i];
+
+            // Handle generic types such as List<com.xyz.CustomClass>
+            if (type.toString().contains("<")) {
+                String genericType = handleGenericType(type, filterPkg);
+                //sb.append(genericType);
+            }
+            sb.append(type.toString());
+            if (i < argumentTypes.length - 1) {
+                sb.append(", ");
+            }
+        }
+        return sb.toString();
+    }
+
+    // Enhanced method to handle all common generics and nested types
+    private String handleGenericType(Type type, String filterPkg) {
+        // For simplicity, we handle some common generic types like List, Set, Map, Queue, etc.
+        // You can extend this logic to include other collection types as needed
+
+        if (type.toString().contains("List")) {
+            return "List<" + extractGenericType(type, filterPkg) + ">";
+        } else if (type.toString().contains("Set")) {
+            return "Set<" + extractGenericType(type, filterPkg) + ">";
+        } else if (type.toString().contains("Map")) {
+            return "Map<" + extractGenericType(type, filterPkg) + ", " + extractGenericType(type, filterPkg) + ">";
+        } else if (type.toString().contains("Queue")) {
+            return "Queue<" + extractGenericType(type, filterPkg) + ">";
+        } else if (type.toString().contains("Optional")) {
+            return "Optional<" + extractGenericType(type, filterPkg) + ">";
+        }
+        return type.toString(); // Return the raw type if no specific generic type is identified
+    }
+
+    private String extractGenericType(Type type, String filterPkg) {
+        String typeStr = type.toString();
+        String customClassName = "";
+        // Find any custom class inside the generic structure
+        if (typeStr.contains("<") && typeStr.contains(">")) {
+            String genericContent = typeStr.substring(typeStr.indexOf("<") + 1, typeStr.lastIndexOf(">"));
+            if (genericContent.contains(filterPkg)) {
+                customClassName = genericContent; // Use the custom class name found inside the generics
+            }
+        }
+
+        return customClassName;
+    }
+
+    private boolean matchArgumentTypes(Type[] methodArgTypes, Type[] calledArgTypes) {
+        if (methodArgTypes.length != calledArgTypes.length) {
+            return false;
+        }
+        for (int i = 0; i < methodArgTypes.length; i++) {
+            if (!methodArgTypes[i].equals(calledArgTypes[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
