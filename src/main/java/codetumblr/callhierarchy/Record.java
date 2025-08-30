@@ -1,4 +1,4 @@
-package codetumblr.poc.callhierarchy;
+package codetumblr.callhierarchy;
 
 import java.util.LinkedHashSet;
 import java.util.Set;

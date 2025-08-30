@@ -1,4 +1,4 @@
-package codetumblr.poc.callhierarchy.maven;
+package codetumblr.callhierarchy.maven;
 
 
 import java.io.BufferedReader;
@@ -13,6 +13,8 @@ import org.apache.maven.shared.invoker.DefaultInvocationRequest;
 import org.apache.maven.shared.invoker.DefaultInvoker;
 import org.apache.maven.shared.invoker.InvocationRequest;
 import org.apache.maven.shared.invoker.InvocationResult;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * MavenDependencyResolver is responsible for resolving and downloading Maven dependencies.
@@ -27,8 +29,9 @@ import org.apache.maven.shared.invoker.InvocationResult;
  * @version 1.0
  */
 public class MavenDependencyResolver {
-
-      private static String cachedMavenHomePath = null;
+    private static final Logger logger = LogManager.getLogger(MavenDependencyResolver.class);
+    
+    private static String cachedMavenHomePath = null;
 
     /**
      * Downloads Maven dependencies specified in a POM file to a target directory.
@@ -165,7 +168,7 @@ public class MavenDependencyResolver {
             }
 
         } catch (IOException | InterruptedException e) {
-            e.printStackTrace();
+            logger.error("Error occurred while checking Maven installation", e);
             return false; // Error occurred while executing the command
         }
     }
@@ -267,7 +270,7 @@ public class MavenDependencyResolver {
             process.waitFor();
             
         } catch (IOException | InterruptedException e) {
-            e.printStackTrace();
+            logger.error("Failed to find Maven path from command", e);
         }
         
         return null;

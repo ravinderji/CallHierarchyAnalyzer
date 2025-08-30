@@ -1,13 +1,18 @@
-package codetumblr.poc.callhierarchy;
+package codetumblr.callhierarchy;
 
-import codetumblr.poc.callhierarchy.maven.MavenClassLoader;
+import codetumblr.callhierarchy.maven.MavenClassLoader;
 import com.google.common.base.Strings;
 import org.apache.bcel.Repository;
 import org.apache.bcel.classfile.ClassParser;
 import org.apache.bcel.classfile.JavaClass;
 import org.apache.bcel.classfile.Method;
 import org.apache.bcel.generic.*;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.*;
 
@@ -26,6 +31,8 @@ import java.util.*;
  * @version 1.0
  */
 public class MethodCallAnalyzer {
+    private static final Logger logger = LogManager.getLogger(MethodCallAnalyzer.class);
+    
     /**
      * Map to store only the methods of linked classes that are directly called from the input source class methods.
      * This map represents the focused call hierarchy that is directly connected to the source class.
@@ -40,7 +47,7 @@ public class MethodCallAnalyzer {
 
 
     /**
-     * Analyzes and print the call hierarchy of a given Java class within a specified zip/jar file, identifies method calls, and generates a call graph of only linked methods to source/main class.
+     * Analyzes and print the call hierarchy of a given Java class within a specified zip/jar file, identifies method calls, and generates a call graph of only directly linked methods (non-transitive) to source/main class.
      * Level 0 denotes main entry class and all its methods which includes the calls specific to the given source/main input class @param clazz and its methods and only linked classes and their methods in the hierarchy, containing level 1, 2 , etc.
      * Level 1, 2 , 3 ... and so on , etc.; includes the calls hierarchy to the nested linked classes and all methods whether these methods linked to the methods of the source/main class only.
 
@@ -51,24 +58,24 @@ public class MethodCallAnalyzer {
     public static void analyzeAndPrintOnlyLinkedMethodCalls(Class<?> loadedClass, String[] filterPackage, MavenClassLoader classLoader, Boolean printHierarchy) throws Exception {
         //  zipJarPath    The path to the zip/jar file containing the Java class.
         String zipJarPath = classLoader.getPath(loadedClass);
-        System.out.println(zipJarPath);
+        logger.info(zipJarPath);
         // clazz         The fully qualified name of the source/main input Java class to analyze.
         String clazz = loadedClass.getCanonicalName().replace(".", "/") + ".class";
         MethodCallAnalyzer analyzer = new MethodCallAnalyzer();
         analyzer.analyzeMethodCalls(zipJarPath, clazz, filterPackage, classLoader.getClassLoader());
         if(printHierarchy) {
-            System.out.println("====================START============================");
+            logger.info("====================START============================");
             records.values().stream().sorted(Comparator.comparingInt(Record::getLevel)).forEach(record -> {
-                System.out.println("\nCaller:");
-                System.out.println("|--L" + record.getLevel() + " --> " + record);
+                logger.info("\nCaller:");
+                logger.info("|--L" + record.getLevel() + " --> " + record);
                 recursivePrint(record.getCalledRecords());
             });
-            System.out.println("====================END============================");
+            logger.info("====================END============================");
         }
     }
 
     /**
-     * Analyzes and print the call hierarchy of a given Java class within a specified zip/jar file, identifies method calls, and generates a call graph of all methods (linked or non-linked) to source/main class.
+     * Analyzes and print the call hierarchy of a given Java class within a specified zip/jar file, identifies method calls, and generates a call graph of all methods (linked or non-linked i.e. transitive as well) to source/main class.
      * Level 0 denotes main entry class and all its methods which includes the calls specific to the given source input class @param clazz and its methods and linked classes and their methods in the hierarchy, containing level 1, 2 , etc.
      * Level 1, 2 , 3 ... and so on , etc.; includes the calls hierarchy to the nested linked classes and all methods whether these methods may or may not link to the methods of the main class.
 
@@ -79,19 +86,19 @@ public class MethodCallAnalyzer {
     public static void analyzeAndPrintAllMethodCalls(Class<?> loadedClass, String[] filterPackage, MavenClassLoader classLoader, Boolean printHierarchy) throws Exception {
         //  zipJarPath    The path to the zip/jar file containing the Java class.
         String zipJarPath = classLoader.getPath(loadedClass);
-        System.out.println(zipJarPath);
+        logger.info(zipJarPath);
         // clazz         The fully qualified name of the source/main input Java class to analyze.
         String clazz = loadedClass.getCanonicalName().replace(".", "/") + ".class";
         MethodCallAnalyzer analyzer = new MethodCallAnalyzer();
         analyzer.analyzeMethodCalls(zipJarPath, clazz, filterPackage, classLoader.getClassLoader());
         if(printHierarchy) {
-            System.out.println("====================START============================");
+            logger.info("====================START============================");
             visitedRecords.values().stream().sorted(Comparator.comparingInt(Record::getLevel)).forEach(record -> {
-                System.out.println("\nCaller:");
-                System.out.println("|--L" + record.getLevel() + " --> " + record);
+                logger.info("\nCaller:");
+                logger.info("|--L" + record.getLevel() + " --> " + record);
                 recursivePrint(record.getCalledRecords());
             });
-            System.out.println("====================END============================");
+            logger.info("====================END============================");
         }
     }
 
@@ -108,10 +115,10 @@ public class MethodCallAnalyzer {
         if (!records.isEmpty()) {
             records.forEach(call ->
             {
-                System.out.println(Strings.repeat("\t", call.getLevel()) + "|--L" + call.getLevel() + " ---> " + call);
+                logger.info("{}|--L{} ---> {}", Strings.repeat("\t", call.getLevel()), call.getLevel(), call);
                 recursivePrint(call.getCalledRecords());
             });
-            System.out.println();
+            logger.info("");
         }
     }
 
@@ -136,7 +143,7 @@ public class MethodCallAnalyzer {
             // Traverse all methods
             traverseMethods(filterPackage, classLoader, javaClass);
         } catch (IOException e) {
-            e.printStackTrace();
+            logger.error("Error analyzing method calls", e);
         }
     }
 
@@ -267,11 +274,11 @@ public class MethodCallAnalyzer {
                 if (method != null)
                     traverseMethod(filterPkg, classLoader, callerClass, method, Optional.of(record));
                 else
-                    System.out.println("Method Not found :: " + record.getCallerMethod());
+                    logger.warn("Method Not found :: " + record.getCallerMethod());
             } else
-                System.out.println("Class Not found :: " + record.getCallerClass());
+                logger.warn("Class Not found :: " + record.getCallerClass());
         } catch (ClassNotFoundException e) {
-            e.printStackTrace();
+            logger.error("Error analyzing called method", e);
         }
     }
 
@@ -399,6 +406,81 @@ public class MethodCallAnalyzer {
      */
     public boolean signatureMatchScanPkgFilter(String signature, String... scanPkgFilter) {
         return Arrays.stream(scanPkgFilter).anyMatch(signature::contains);
+    }
+
+    /**
+     * Exports call hierarchy to Excel file
+     */
+    public static void exportToExcel(String fileName, boolean useLinkedOnly) {
+        logger.debug("Starting Excel export with fileName: {}, useLinkedOnly: {}", fileName, useLinkedOnly);
+        
+        try (Workbook workbook = new XSSFWorkbook()) {
+            logger.debug("Created Excel workbook");
+            Sheet sheet = workbook.createSheet("Call Hierarchy");
+            logger.debug("Created worksheet: Call Hierarchy");
+            
+            // Create header row
+            logger.debug("Creating header row");
+            Row headerRow = sheet.createRow(0);
+            headerRow.createCell(0).setCellValue("Level");
+            headerRow.createCell(1).setCellValue("Class Name");
+            headerRow.createCell(2).setCellValue("Method Name");
+            headerRow.createCell(3).setCellValue("Full Signature");
+            headerRow.createCell(4).setCellValue("Next Immediate Linked Class");
+            headerRow.createCell(5).setCellValue("Hierarchy");
+            logger.debug("Header row created with 6 columns");
+            
+            int rowNum = 1;
+            Map<String, Record> dataMap = useLinkedOnly ? records : visitedRecords;
+            logger.debug("Using data map: {} with {} records", 
+                useLinkedOnly ? "linked records" : "all visited records", dataMap.size());
+            
+            // Write all records sorted by level
+            Record[] sortedRecords = dataMap.values().stream()
+                .sorted(Comparator.comparingInt(Record::getLevel))
+                .toArray(Record[]::new);
+            logger.debug("Sorted {} records by level for Excel export", sortedRecords.length);
+            
+            for (Record record : sortedRecords) {
+                logger.debug("Processing record: {} at level {}", record.getSignature(), record.getLevel());
+                
+                String indent = Strings.repeat("\t", record.getLevel());
+                String nextLinkedClasses = record.getCalledRecords().stream()
+                    .map(Record::getCallerClass)
+                    .distinct()
+                    .reduce((a, b) -> a + ", " + b)
+                    .orElse("");
+                
+                logger.debug("Next linked classes for {}: {}", record.getSignature(), nextLinkedClasses);
+                
+                Row row = sheet.createRow(rowNum++);
+                row.createCell(0).setCellValue(record.getLevel());
+                row.createCell(1).setCellValue(record.getCallerClass());
+                row.createCell(2).setCellValue(record.getCallerMethod());
+                row.createCell(3).setCellValue(record.getSignature());
+                row.createCell(4).setCellValue(nextLinkedClasses);
+                row.createCell(5).setCellValue(indent + "|--L" + record.getLevel() + " --> " + record.getSignature());
+                
+                logger.debug("Added row {} for record: {}", rowNum - 1, record.getSignature());
+            }
+            
+            logger.debug("Auto-sizing columns");
+            // Auto-size columns
+            for (int i = 0; i < 6; i++) {
+                sheet.autoSizeColumn(i);
+            }
+            logger.debug("Column auto-sizing completed");
+            
+            logger.debug("Writing Excel file to: {}", fileName);
+            try (FileOutputStream fileOut = new FileOutputStream(fileName)) {
+                workbook.write(fileOut);
+                logger.info("Excel file created successfully: {}", fileName);
+                logger.debug("Excel file size: {} bytes", new java.io.File(fileName).length());
+            }
+        } catch (IOException e) {
+            logger.error("Error creating Excel file {}: {}", fileName, e.getMessage());
+            logger.debug("Excel creation exception details:", e);
+        }
     }
 }
 

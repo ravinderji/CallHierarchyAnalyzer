@@ -1,4 +1,4 @@
-package codetumblr.poc.callhierarchy;
+package codetumblr.callhierarchy;
 
 import org.apache.bcel.Repository;
 import org.apache.bcel.classfile.ClassParser;

@@ -1,103 +1,343 @@
-# Call Hierarchy Analyzer
+# Java Call Hierarchy Analyzer
 
-A Java-based tool for analyzing method call hierarchies in Java applications. This project helps developers understand the call graph of their applications by tracing method calls and generating a visual representation of the call hierarchy.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Java Version](https://img.shields.io/badge/Java-11%2B-blue.svg)](https://www.oracle.com/java/)
+[![Maven](https://img.shields.io/badge/Maven-3.6%2B-red.svg)](https://maven.apache.org/)
 
-## Overview
+A powerful open-source tool for analyzing method call hierarchies in Java applications using bytecode analysis. This tool helps developers understand complex codebases by visualizing method call flows and dependencies.
 
-The Call Hierarchy Analyzer is designed to analyze Java classes and their method calls, creating a comprehensive call graph that shows how methods are connected across different classes. This tool is particularly useful for:
+## 🚀 Features
 
-- Understanding complex codebases
-- Analyzing dependencies between classes and methods
-- Identifying potential refactoring opportunities
-- Visualizing the flow of execution in a Java application
+- **📊 Method Call Analysis**: Deep bytecode analysis using Apache BCEL
+- **🎯 Package Filtering**: Focus analysis on specific packages
+- **📈 Excel Export**: Generate detailed Excel reports with hierarchical structure
+- **🔧 Maven Integration**: Automatic dependency resolution
+- **💻 Command Line Interface**: Easy automation and CI/CD integration
+- **🛠️ Fluent API**: Builder pattern for programmatic usage
+- **📋 Two Analysis Modes**:
+  - **Linked Mode**: Shows only methods directly connected to source class
+  - **All Mode**: Comprehensive view of entire call hierarchy
 
-## Features
+## 📋 Table of Contents
 
-- **Method Call Analysis**: Analyzes method calls within Java classes
-- **Filtered Package Scanning**: Ability to filter analysis to specific packages
-- **Maven Integration**: Resolves and loads Maven dependencies automatically
-- **Two Analysis Modes**:
-  - **Linked Method Calls**: Shows only methods that are directly linked to the source class
-  - **All Method Calls**: Shows all methods in the call hierarchy, whether directly linked or not
-- **Hierarchical Output**: Displays the call hierarchy with level indicators for easy visualization
+- [Quick Start](#-quick-start)
+- [Installation](#-installation)
+- [Usage](#-usage)
+- [API Documentation](#-api-documentation)
+- [Examples](#-examples)
+- [Output Formats](#-output-formats)
+- [Building](#-building)
+- [License](#-license)
 
-## Project Structure
+## ⚡ Quick Start
 
-```
-├── src/main/java/codetumblr/poc/callhierarchy/
-│   ├── main/
-│   │   └── JCallHierarchy.java       # Main entry point for the analyzer
-│   ├── maven/
-│   │   ├── MavenClassLoader.java     # Handles loading classes from Maven dependencies
-│   │   └── MavenDependencyResolver.java # Resolves Maven dependencies
-│   ├── MethodCallAnalyzer.java       # Core analysis logic
-│   └── Record.java                   # Data structure for storing call information
-```
-
-## How It Works
-
-The analyzer uses the Apache BCEL (Byte Code Engineering Library) to analyze Java bytecode and identify method calls. It then builds a call graph based on these calls, organizing them into a hierarchical structure.
-
-1. **Class Loading**: The tool loads the specified Java class using the MavenClassLoader
-2. **Bytecode Analysis**: It analyzes the bytecode of the loaded class to identify method calls
-3. **Call Graph Construction**: It constructs a call graph based on the identified method calls
-4. **Output Generation**: It generates a hierarchical output showing the call graph
-
-## Usage
-
-To use the Call Hierarchy Analyzer, you need to provide:
-
-1. The fully qualified name of the Java class to analyze
-2. An array of package names to filter the analysis (optional)
-3. The path to the Maven home directory
-4. The path to the POM file of the project to analyze
-5. The path to the directory containing the JAR files of the project (optional)
-
-### Example
-
-```java
-JCallHierarchy analyzer = new JCallHierarchy();
-String className = "com.example.MyClass";
-String[] filterPackages = {"com.example"};
-String mavenHomePath = "/path/to/maven";
-String pomPath = "/path/to/pom.xml";
-String jarPath = "/path/to/jars";
-
-// Analyze and print only linked method calls
-analyzer.analyzeAndPrintOnlyLinkedMethodCalls(className, filterPackages, mavenHomePath, pomPath, jarPath);
-
-// Analyze and print all method calls
-analyzer.analyzeAndPrintAllMethodCalls(className, filterPackages, mavenHomePath, pomPath, jarPath);
-
-// Get only linked classes and methods as a Map
-Map<String, Record> linkedClassesAndMethods = analyzer.getOnlyLinkedClassesAndMethods(className, filterPackages, mavenHomePath, pomPath, jarPath);
-
-// Get all traversed classes and methods as a Map
-Map<String, Record> allTraversedClassesAndMethods = analyzer.getAllTraversedClassesAndMethods(className, filterPackages, mavenHomePath, pomPath, jarPath);
-```
-
-## Dependencies
-
-The project relies on the following dependencies:
-
-- Apache BCEL (6.7.0): For bytecode analysis
-- Maven Core (3.9.5): For parsing POM files
-- Maven Invoker (3.2.0): For invoking Maven commands
-- Reflections (0.9.12): For reflection-based operations
-- JUnit: For testing
-
-## Building the Project
-
-The project uses Maven for dependency management and building. To build the project, run:
-
+### Command Line
 ```bash
+# Basic console analysis
+java -jar call-hierarchy-analyzer.jar --class com.example.MyClass --packages com.example --pom /path/to/pom.xml
+
+# Excel export with custom filename
+java -jar call-hierarchy-analyzer.jar --class com.example.MyClass --packages com.example --pom /path/to/pom.xml --excel --output my-report.xlsx
+
+# All methods analysis with Excel export
+java -jar call-hierarchy-analyzer.jar --class com.example.MyClass --packages com.example --pom /path/to/pom.xml --excel --mode all --output detailed-analysis.xlsx
+```
+
+### Programmatic API
+```java
+// Simple usage
+JCallHierarchy analyzer = new JCallHierarchy();
+analyzer.analyzeAndPrintOnlyLinkedMethodCalls(
+    "com.example.MyClass",
+    new String[]{"com.example"},
+    "/path/to/pom.xml",
+    null
+);
+
+// Builder pattern (recommended)
+JCallHierarchy.builder()
+    .className("com.example.MyClass")
+    .packages("com.example")
+    .pomFile("/path/to/pom.xml")
+    .generateExcel(true)
+    .analyzeLinkedOnly();
+```
+
+## 📦 Installation
+
+### Prerequisites
+- Java 11 or higher
+- Maven 3.6+ (for Maven projects)
+
+### Build from Source
+```bash
+git clone https://github.com/your-repo/call-hierarchy-analyzer.git
+cd call-hierarchy-analyzer
 mvn clean install
 ```
 
-## License
+### Download JAR
+Build from source to create JAR
 
-This project is open-source and available under the [MIT License](LICENSE).
+## 📖 Usage
 
-## Contributing
+### Command Line Interface
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+#### Basic Commands
+```bash
+# Console analysis only
+java -jar analyzer.jar --class com.example.MyClass --pom /path/to/pom.xml
+
+# Filter by packages
+java -jar analyzer.jar --class com.example.MyClass --packages com.example,com.mycompany --pom /path/to/pom.xml
+
+# Generate Excel report with custom filename
+java -jar analyzer.jar --class com.example.MyClass --packages com.example --pom /path/to/pom.xml --excel --output my-analysis.xlsx
+
+# Analyze all methods with Excel export
+java -jar analyzer.jar --class com.example.MyClass --packages com.example --pom /path/to/pom.xml --excel --mode all --output complete-analysis.xlsx
+```
+
+#### Command Line Options
+
+| Option | Description | Required | Default |
+|--------|-------------|----------|---------|
+| `--class` | Fully qualified class name | ✅ | - |
+| `--pom` | Path to POM file | ✅ | - |
+| `--packages` | Comma-separated package names | ❌ | All packages |
+| `--maven-home` | Maven home directory | ❌ | Auto-detected |
+| `--mode` | Analysis mode: `linked` or `all` | ❌ | `linked` |
+| `--excel` | Generate Excel output with custom filename | ❌ | `false` |
+| `--output` | Excel output filename (used with --excel) | ❌ | `call_hierarchy.xlsx` |
+| `--help` | Show help | ❌ | - |
+
+## 🔧 API Documentation
+
+For detailed API documentation, see [USAGE.md](USAGE.md)
+
+### Core Methods
+
+```java
+// Analyze linked methods only
+public void analyzeAndPrintOnlyLinkedMethodCalls(String className, String[] packages, String pomPath, String jarPath)
+
+// Analyze all methods
+public void analyzeAndPrintAllMethodCalls(String className, String[] packages, String pomPath, String jarPath)
+
+// Get results as Map
+public Map<String, Record> getOnlyLinkedClassesAndMethods(String className, String[] packages, String pomPath, String jarPath)
+
+// Export to Excel
+public void exportOnlyLinkedMethodCallsToExcel(String className, String[] packages, String pomPath, String jarPath, String fileName)
+```
+
+### Builder Pattern API
+
+```java
+JCallHierarchy.builder()
+    .className("com.example.MyClass")
+    .packages("com.example", "com.mycompany")
+    .pomFile("/path/to/pom.xml")
+    .generateExcel(true)
+    .analyzeLinkedOnly();  // or .analyzeAll()
+```
+
+## 📊 Examples
+
+### Spring Boot Application
+```bash
+java -jar analyzer.jar \
+  --class com.example.Application \
+  --packages com.example \
+  --pom /path/to/spring-boot-project/pom.xml \
+  --excel --mode all --output spring-boot-analysis.xlsx
+```
+
+### Microservice Analysis
+```java
+JCallHierarchy.builder()
+    .className("com.example.service.UserService")
+    .packages("com.example.service", "com.example.repository")
+    .pomFile("/path/to/pom.xml")
+    .generateExcel(true)
+    .analyzeLinkedOnly();
+```
+
+### Analyzing Multiple Classes Using Wrapper Pattern
+
+When you need to analyze multiple classes together, create a wrapper class that acts as a facade:
+
+```java
+package com.example.analysis;
+
+/**
+ * Wrapper class to analyze multiple classes together.
+ * Acts as a facade for all entry points that need to be analyzed.
+ */
+public class CallHierarchyAnalysisWrapper {
+    
+    public void analyzeAllComponents() {
+        // Call all target classes and their entry methods
+        analyzeUserService();
+        analyzeOrderService();
+        analyzePaymentService();
+    }
+    
+    private void analyzeUserService() {
+        com.example.service.UserService userService = new com.example.service.UserService();
+        userService.createUser("sample");
+        userService.getUserById(1L);
+    }
+    
+    private void analyzeOrderService() {
+        com.example.service.OrderService orderService = new com.example.service.OrderService();
+        orderService.createOrder("order-123");
+        orderService.processOrder("order-123");
+    }
+    
+    private void analyzePaymentService() {
+        com.example.service.PaymentService paymentService = new com.example.service.PaymentService();
+        paymentService.processPayment(100.0);
+    }
+}
+```
+
+**Analyze the wrapper class:**
+```bash
+java -jar analyzer.jar \
+  --class com.example.analysis.CallHierarchyAnalysisWrapper \
+  --packages com.example \
+  --pom /path/to/pom.xml \
+  --excel --mode all \
+  --output multi-class-analysis.xlsx
+```
+
+**Benefits:**
+- Analyze multiple classes in a single run
+- Get unified view of component interactions
+- Control which methods serve as entry points
+- Ideal for microservice or module analysis
+
+### CI/CD Integration
+```bash
+#!/bin/bash
+# Generate call hierarchy report in pipeline with build-specific filename
+java -jar call-hierarchy-analyzer.jar \
+  --class ${MAIN_CLASS} \
+  --packages ${PACKAGE_FILTER} \
+  --pom ${WORKSPACE}/pom.xml \
+  --excel \
+  --output "call-hierarchy-${BUILD_NUMBER}.xlsx"
+```
+
+## 📈 Output Formats
+
+### Console Output (Default)
+```
+====================START============================
+
+Caller:
+|--L0 --> com.example.MyClass.mainMethod()
+
+	|--L1 ---> com.example.service.UserService.getUser(String)
+		|--L2 ---> com.example.repository.UserRepository.findById(String)
+			|--L3 ---> com.example.database.DatabaseConnection.query(String)
+
+====================END============================
+```
+
+### Excel Output (With --excel --output filename.xlsx)
+Excel files include:
+- **Level**: Hierarchy level (0, 1, 2, ...)
+- **Class Name**: Fully qualified class name
+- **Method Name**: Method name
+- **Full Signature**: Complete method signature
+- **Next Immediate Linked Class**: Called classes
+- **Hierarchy**: Visual representation
+- **Custom Filename**: User-specified via --output parameter
+- **Location**: Current working directory
+
+## 🏗️ Building
+
+```bash
+# Build project
+mvn clean compile
+
+# Run tests
+mvn test
+
+# Create JAR
+mvn package
+
+# Install to local repository
+mvn install
+```
+
+## 🧪 Testing
+
+The project includes comprehensive JUnit 4 test suite with 21 test cases covering:
+
+- **Positive Test Cases**: Valid inputs and expected functionality
+- **Negative Test Cases**: Invalid inputs and error handling
+- **Edge Cases**: Null values, empty arrays, and boundary conditions
+- **Performance Tests**: Execution time validation (60-second timeout)
+- **Integration Tests**: Complete workflow testing
+- **Excel Export Tests**: File creation and content validation
+- **Builder Pattern Tests**: Fluent API functionality
+
+### Running Tests
+```bash
+# Run all tests
+mvn test
+
+# Run specific test class
+mvn test -Dtest=JCallHierarchyTest
+
+# Run tests with debug logging
+mvn test -Dlog4j.configurationFile=src/main/resources/log4j2.xml
+```
+
+### Test Coverage
+- ✅ All API methods (linked and all analysis modes)
+- ✅ Excel export functionality with custom filenames
+- ✅ Builder pattern API
+- ✅ Error handling and exception scenarios
+- ✅ Package filtering (null, empty, multiple packages)
+- ✅ Maven dependency resolution
+- ✅ Performance benchmarks
+- ✅ Complete integration workflows
+
+## 🏛️ Architecture
+
+```
+src/main/java/codetumblr/poc/callhierarchy/
+├── main/
+│   └── JCallHierarchy.java          # Main API and CLI entry point
+├── maven/
+│   ├── MavenClassLoader.java        # Maven dependency class loading
+│   └── MavenDependencyResolver.java # Maven dependency resolution
+├── MethodCallAnalyzer.java          # Core bytecode analysis
+└── Record.java                      # Call hierarchy data structure
+```
+
+## 🔍 How It Works
+
+1. **Class Loading**: Loads target class using Maven dependency resolution
+2. **Bytecode Analysis**: Uses Apache BCEL to analyze method calls in bytecode
+3. **Call Graph Construction**: Builds hierarchical call graph with level tracking
+4. **Output Generation**: Produces console output and/or Excel reports
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## 🙏 Acknowledgments
+
+- [Apache BCEL](https://commons.apache.org/proper/commons-bcel/) for bytecode analysis
+- [Apache Maven](https://maven.apache.org/) for dependency management
+- [Apache POI](https://poi.apache.org/) for Excel generation
+- [Log4j](https://logging.apache.org/log4j/2.x/) for logging
+
+## 📞 Support
+
+- 📖 [Documentation](USAGE.md)

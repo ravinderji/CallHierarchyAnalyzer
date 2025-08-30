@@ -1,8 +1,8 @@
-package codetumblr.poc.callhierarchy.main;
+package codetumblr.callhierarchy.main;
 
-import codetumblr.poc.callhierarchy.MethodCallAnalyzer;
-import codetumblr.poc.callhierarchy.Record;
-import codetumblr.poc.callhierarchy.maven.MavenClassLoader;
+import codetumblr.callhierarchy.MethodCallAnalyzer;
+import codetumblr.callhierarchy.Record;
+import codetumblr.callhierarchy.maven.MavenClassLoader;
 
 import java.util.Map;
 

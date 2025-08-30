@@ -1,6 +1,6 @@
-package codetumblr.poc.callhierarchy;
+package codetumblr.callhierarchy;
 
-import codetumblr.poc.callhierarchy.maven.MavenClassLoader;
+import codetumblr.callhierarchy.maven.MavenClassLoader;
 import com.google.common.base.Strings;
 import org.apache.bcel.Repository;
 import org.apache.bcel.classfile.ClassParser;

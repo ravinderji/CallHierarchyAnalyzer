@@ -1,4 +1,4 @@
-package codetumblr.poc.callhierarchy.maven;
+package codetumblr.callhierarchy.maven;
 
 import java.io.File;
 import java.io.IOException;
@@ -9,6 +9,8 @@ import java.security.CodeSource;
 import java.security.ProtectionDomain;
 import java.util.Arrays;
 import java.util.Objects;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /**
  * MavenClassLoader is responsible for loading Java classes from JAR files.
@@ -22,6 +24,8 @@ import java.util.Objects;
  * @version 1.0
  */
 public class MavenClassLoader {
+    private static final Logger logger = LogManager.getLogger(MavenClassLoader.class);
+    
     /** The URLClassLoader that loads classes from JAR files */
     private URLClassLoader classLoader;
     
