@@ -1,4 +1,4 @@
-# Java Call Hierarchy Analyzer
+# JCallTrace (aka Java Call Hierarchy Analyzer)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Java Version](https://img.shields.io/badge/Java-11%2B-blue.svg)](https://www.oracle.com/java/)
